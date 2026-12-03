@@ -156,6 +156,25 @@ def handle_client(client_socket, client_addr):
         else:
             print(f'Client disconnected before registering: {client_addr[0]}:{client_addr[1]}')
 
+def server_console():
+    try:
+        while True:
+            command = input().strip()
+            if not command:
+                continue
+            if command.startswith('/announce'):
+                announcement = command[len("/announce"):].strip()
+                if not announcement:
+                    print("Usage: /announce <message>")
+                    continue
+                formatted = f"[SERVER ANNOUNCEMENT] {announcement}"
+                print(formatted)
+                broadcast(formatted)
+            else:
+                print("Unknown server command. Use: /announce <message>")
+    except (EOFError, OSError):
+        pass
+        
 
 def main():
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -165,6 +184,9 @@ def main():
     server_socket.listen()
     print(f'Server is listening on {HOST}:{PORT}')
 
+    console_thread = threading.Thread(target=server_console, daemon=True)
+    console_thread.start()
+    
     try:
         while True:
             try:
