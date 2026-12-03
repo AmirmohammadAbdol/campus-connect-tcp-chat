@@ -20,23 +20,27 @@ def receive_lines(sock, buffer):
         lines.append(line.rstrip('\r'))
     return lines, buffer, False
 
+disconnecting = threading.Event()
 def receive_messages(client_socket):
     buffer = ''
     try:
         while True:
             lines, buffer, closed = receive_lines(client_socket, buffer)
             if closed:
-                print('\nServer closed the connection.')
-                client_socket.close()
-                os._exit(0)
+                if not disconnecting.is_set():
+                    print('\nServer closed the connection.')
+                    client_socket.close()
+                    os._exit(0)
+                break
             for line in lines:
                 if line == 'Enter your username:':
                     print(line, end=' ', flush=True)
                 else:
                     print(line)
     except (ConnectionResetError, OSError):
-        print('\nDisconnected from server.')
-        os._exit(0)
+        if not disconnecting.is_set():
+            print('\nDisconnected from server.')
+            os._exit(0)
 
 def main():
     client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -70,6 +74,7 @@ def main():
     except (KeyboardInterrupt, EOFError):
         print('\nDisconnecting from server...')
     finally:
+        disconnecting.set()
         client_socket.close()
 
 
