@@ -92,6 +92,23 @@ def split_utf8_chunks(text, max_bytes=MAX_MESSAGE_BYTES):
 
     return chunks
 
+def handle_command(client_socket, command_line):
+    cmd = command_line.strip().lower()
+
+    if cmd == '/users':
+        with clients_lock:
+            online_users = list(clients.values())
+        lines = ["Currently online:"]
+        for idx, name in enumerate(online_users, start=1):
+            lines.append(f"{idx}. {name}")
+        lines.append(f"Total users: {len(online_users)}")
+        send_line(client_socket, "\n".join(lines))
+
+    elif cmd == '/quit':
+        return 'QUIT'
+    else:
+        send_line(client_socket, f'Unknown command: {cmd}. Available commands: /users, /quit')
+
 def handle_client(client_socket, client_addr):
     buffer = ''
     username = None
@@ -117,6 +134,9 @@ def handle_client(client_socket, client_addr):
                 if not line.strip():
                     continue
                 if line.startswith('/'):
+                    action = handle_command(client_socket, line)
+                    if action == 'QUIT':
+                        break
                     continue
                 
                 timestamp = datetime.now().strftime('%H:%M:%S')
@@ -141,14 +161,18 @@ def main():
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server_socket.bind((HOST, PORT))
+    server_socket.settimeout(1.0)
     server_socket.listen()
     print(f'Server is listening on {HOST}:{PORT}')
 
     try:
         while True:
-            client_socket, client_address = server_socket.accept()
-            print(f'Client connected from {client_address[0]}:{client_address[1]}')
+            try:
+                client_socket, client_address = server_socket.accept()
+            except socket.timeout:
+                continue
 
+            print(f'Client connected from {client_address[0]}:{client_address[1]}')
             thread = threading.Thread(target=handle_client, args=(client_socket, client_address), daemon=True)
             thread.start()
 
