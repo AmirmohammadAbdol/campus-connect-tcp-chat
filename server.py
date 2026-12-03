@@ -136,7 +136,7 @@ def handle_client(client_socket, client_addr):
                 if line.startswith('/'):
                     action = handle_command(client_socket, line)
                     if action == 'QUIT':
-                        break
+                        return
                     continue
                 
                 timestamp = datetime.now().strftime('%H:%M:%S')
@@ -153,6 +153,7 @@ def handle_client(client_socket, client_addr):
         client_socket.close()
         if removed_user:
             print(f"User '{removed_user}' disconnected.")
+            broadcast(f'*** {removed_user} left the chat ***')
         else:
             print(f'Client disconnected before registering: {client_addr[0]}:{client_addr[1]}')
 
@@ -186,7 +187,7 @@ def main():
 
     console_thread = threading.Thread(target=server_console, daemon=True)
     console_thread.start()
-    
+
     try:
         while True:
             try:

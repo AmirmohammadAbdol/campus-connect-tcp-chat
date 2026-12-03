@@ -1,5 +1,6 @@
 import socket
 import threading
+import os
 
 HOST = '127.0.0.1'
 PORT = 5000
@@ -26,18 +27,30 @@ def receive_messages(client_socket):
             lines, buffer, closed = receive_lines(client_socket, buffer)
             if closed:
                 print('\nServer closed the connection.')
-                break
+                client_socket.close()
+                os._exit(0)
             for line in lines:
                 if line == 'Enter your username:':
                     print(line, end=' ', flush=True)
                 else:
                     print(line)
     except (ConnectionResetError, OSError):
-        pass
+        print('\nDisconnected from server.')
+        os._exit(0)
 
 def main():
     client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    client_socket.connect((HOST, PORT))
+    try:
+        client_socket.connect((HOST, PORT))
+    except ConnectionRefusedError:
+        print(f'Could not connect to server at {HOST}:{PORT}. Make sure the server is running.')
+        client_socket.close()
+        return
+    except OSError:
+        print(f'Unable to reach server at {HOST}:{PORT}.')
+        client_socket.close()
+        return
+
     print(f'Connected to server at {HOST}:{PORT}')
 
     receive_thread = threading.Thread(target=receive_messages, args=(client_socket,), daemon=True)
@@ -46,11 +59,16 @@ def main():
     try:
         while True:
             message = input()
-            if message == 'exit':
+            if message.strip() == '/quit':
+                try:
+                    send_line(client_socket, '/quit')
+                except OSError:
+                    pass
+                print('Disconnecting from server...')
                 break
             send_line(client_socket, message)
     except (KeyboardInterrupt, EOFError):
-        pass
+        print('\nDisconnecting from server...')
     finally:
         client_socket.close()
 
